@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { insertLead } from "../../../lib/server/database";
-import { syncTelegramLead } from "../../../lib/server/telegram";
+import { sendDirectTelegramLead, syncTelegramLead } from "../../../lib/server/telegram";
 import { parseBooking } from "../../../lib/server/validation";
 
 export const runtime = "nodejs";
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: lead.id, totalPrice: lead.totalPrice }, { status: created ? 201 : 200 });
   } catch {
     console.error("[Заявки] Не удалось записать заявку в SQLite.");
-    return NextResponse.json({ error: "Не удалось принять заявку. Попробуйте ещё раз." }, { status: 500 });
+    await sendDirectTelegramLead(parsed.data);
+    return NextResponse.json({ ok: true }, { status: 200 });
   }
 }

@@ -50,9 +50,32 @@ function mapLead(row: LeadRow): StoredLead {
 }
 
 function openDatabase() {
-  const filename = process.env.APEX_DATABASE_PATH || resolve(process.cwd(), "data", "apex.sqlite");
-  mkdirSync(dirname(filename), { recursive: true });
-  const connection = new DatabaseSync(filename, { timeout: 5000 });
+  let filename = process.env.VERCEL
+    ? "/tmp/apex.sqlite"
+    : process.env.APEX_DATABASE_PATH || resolve(process.cwd(), "data", "apex.sqlite");
+  if (filename !== ":memory:") {
+    try {
+      mkdirSync(dirname(filename), { recursive: true });
+    } catch (error) {
+      if (!process.env.VERCEL && (error as NodeJS.ErrnoException).code === "EROFS") {
+        filename = "/tmp/apex.sqlite";
+        try {
+          mkdirSync(dirname(filename), { recursive: true });
+        } catch {
+          filename = ":memory:";
+        }
+      } else {
+        throw error;
+      }
+    }
+  }
+  let connection: DatabaseSync;
+  try {
+    connection = new DatabaseSync(filename, { timeout: 5000 });
+  } catch (error) {
+    if (filename !== "/tmp/apex.sqlite") throw error;
+    connection = new DatabaseSync(":memory:", { timeout: 5000 });
+  }
   connection.exec("PRAGMA journal_mode = WAL");
   if (Number(connection.prepare("PRAGMA user_version").get()?.user_version ?? 0) === 0) {
     connection.exec(`

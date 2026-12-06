@@ -3,8 +3,8 @@ import "server-only";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { Api, Bot, GrammyError, InlineKeyboard } from "grammy";
 import type { MessageEntity } from "grammy/types";
-import { money, services, vehicleClasses } from "../catalog";
-import type { LeadStatus } from "../leads";
+import { calculateQuote, money, services, vehicleClasses } from "../catalog";
+import type { BookingRequest, LeadStatus } from "../leads";
 import {
   getLead, pendingTelegramLeads, recordTelegramMessage, updateLeadStatus, type StoredLead,
 } from "./database";
@@ -84,6 +84,36 @@ export function syncTelegramLead(id: number): Promise<void> {
   });
   runtime.sending.set(id, task);
   return task;
+}
+
+/** Sends a notification from validated booking data without reading or writing SQLite. */
+export async function sendDirectTelegramLead(leadData: BookingRequest): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const adminId = process.env.TELEGRAM_ADMIN_ID?.trim();
+  const chatId = Number(adminId);
+  if (!token || !adminId || !/^[1-9][0-9]*$/.test(adminId) || !Number.isSafeInteger(chatId)) return;
+
+  const proxyUrl = process.env.TELEGRAM_PROXY_URL?.trim();
+  const clientOptions = {
+    timeoutSeconds: 5,
+    ...(proxyUrl ? { baseFetchConfig: { agent: new HttpsProxyAgent(proxyUrl) } } : {}),
+  };
+  const quote = calculateQuote(leadData.carClass, leadData.services);
+  const carClass = vehicleClasses.find(({ id }) => id === leadData.carClass)!.label;
+  const selected = leadData.services.map((id) => services[id].label).join(", ");
+  const title = "Новая заявка — APEX ATELIER";
+  const header = `🔥 ${title}\n👤 Клиент: ${leadData.name}\n📞 Телефон: `;
+  const body = `${header}${leadData.phone}\n🚘 Авто: ${leadData.carModel} (${carClass})\n🛠 Услуги: ${selected}\n💰 Сумма: ${money(quote.price)}`;
+  const entities: MessageEntity[] = [
+    { type: "bold", offset: "🔥 ".length, length: title.length },
+    { type: "phone_number", offset: header.length, length: leadData.phone.length },
+  ];
+  try {
+    await new Api(token, clientOptions).sendMessage(chatId, body, { entities });
+  } catch (error) {
+    const code = error instanceof GrammyError ? ` (код ${error.error_code})` : "";
+    console.warn(`[Telegram] Не удалось отправить заявку напрямую${code}.`);
+  }
 }
 
 async function drain(runtime: TelegramRuntime) {

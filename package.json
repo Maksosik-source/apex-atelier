@@ -13,7 +13,6 @@
     "@fontsource-variable/manrope": "^5.3.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "framer-motion": "^15.0.1",
     "grammy": "^1.48.0",
@@ -28,7 +27,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
